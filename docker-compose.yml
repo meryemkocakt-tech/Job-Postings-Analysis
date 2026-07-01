@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      - POSTGRES_USER=n8n
+      - POSTGRES_PASSWORD=n8npassword
+      - POSTGRES_DB=jobsdb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_RUNNERS_HEARTBEAT_INTERVAL=300
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=admin
+      - GENERIC_TIMEZONE=Europe/Istanbul
+      - N8N_RESTRICT_FILE_ACCESS_TO=
+      - NODE_OPTIONS=--max-old-space-size=8192
+    deploy:
+      resources:
+        limits:
+          memory: 10g
+    depends_on:
+      - postgres
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - C:/n8n/data:/data/files
+
+  analyzer:
+    build: ./fastapi-analyzer
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - GROQ_API_KEY=your_api_key_here
+    volumes:
+      - C:/n8n/data:/data/files
+
+  streamlit:
+    build: ./streamlit-app
+    restart: always
+    ports:
+      - "8501:8501"
+    depends_on:
+      - postgres
+      - analyzer
+
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: always
+    ports:
+      - "5050:80"
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    depends_on:
+      - postgres
+    
+
+volumes:
+  n8n_data:
+  postgres_data:
